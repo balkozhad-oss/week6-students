@@ -1,0 +1,17 @@
+@model Student
+@{ ViewData["Title"] = "Студент қосу"; }
+
+<h1>Студент қосу</h1>
+<form asp-action="Create" method="post" enctype="multipart/form-data">
+    <div asp-validation-summary="ModelOnly"></div>
+    <p><label asp-for="FirstName"></label><input asp-for="FirstName"><span asp-validation-for="FirstName"></span></p>
+    <p><label asp-for="LastName"></label><input asp-for="LastName"><span asp-validation-for="LastName"></span></p>
+    <p><label asp-for="Specialty"></label><input asp-for="Specialty"><span asp-validation-for="Specialty"></span></p>
+    <p>
+        <label for="profileImage">Аватар (JPEG немесе PNG, 2 МБ дейін)</label>
+        <input id="profileImage" name="profileImage" type="file" accept="image/jpeg,image/png">
+        @Html.ValidationMessage("profileImage")
+    </p>
+    <button type="submit">Сақтау</button>
+    <a asp-action="Index">Тізімге қайту</a>
+</form>

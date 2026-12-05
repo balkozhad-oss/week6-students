@@ -1,0 +1,14 @@
+@model Student
+@{ ViewData["Title"] = "Студент профилі"; }
+
+<h1>@Model.FirstName @Model.LastName</h1>
+@if (Model.ProfileImagePath is { } imagePath)
+{
+    <img class="avatar" src="@imagePath" alt="Студенттің аватары">
+}
+else
+{
+    <p>Сурет жоқ.</p>
+}
+<p>Мамандығы — @Model.Specialty</p>
+<a asp-action="Index">Тізімге қайту</a>

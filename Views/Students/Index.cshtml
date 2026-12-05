@@ -1,0 +1,48 @@
+@model StudentList
+@{ ViewData["Title"] = "Студенттер"; }
+
+<h1>Студенттер</h1>
+<p><a asp-action="Create">Студент қосу</a></p>
+
+<form asp-action="Index" method="get">
+    <label for="searchString">Аты, тегі немесе мамандығы</label>
+    <input id="searchString" name="searchString" value="@Model.Search">
+    <button type="submit">Іздеу</button>
+    @if (Model.Search.Length > 0)
+    {
+        <a asp-action="Index">Іздеуді тазалау</a>
+    }
+</form>
+
+@if (Model.Students.Count == 0)
+{
+    <p>Студент табылмады.</p>
+}
+else
+{
+    <table>
+        <thead><tr><th>Аты</th><th>Тегі</th><th>Мамандығы</th><th>Профиль</th></tr></thead>
+        <tbody>
+            @foreach (var student in Model.Students)
+            {
+                <tr>
+                    <td>@student.FirstName</td>
+                    <td>@student.LastName</td>
+                    <td>@student.Specialty</td>
+                    <td><a asp-action="Details" asp-route-id="@student.Id">Ашу</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <nav aria-label="Беттер">
+        @if (Model.Page > 1)
+        {
+            <a asp-action="Index" asp-route-pageNumber="@(Model.Page - 1)" asp-route-searchString="@Model.Search">Алдыңғы бет</a>
+        }
+        <span>@Model.Page / @Model.TotalPages бет</span>
+        @if (Model.Page < Model.TotalPages)
+        {
+            <a asp-action="Index" asp-route-pageNumber="@(Model.Page + 1)" asp-route-searchString="@Model.Search">Келесі бет</a>
+        }
+    </nav>
+}
