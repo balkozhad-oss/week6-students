@@ -12,3 +12,11 @@ else
 }
 <p>Мамандығы — @Model.Specialty</p>
 <a asp-action="Index">Тізімге қайту</a>
+@if (User.IsInRole("Admin"))
+{
+    <p><a asp-action="Edit" asp-route-id="@Model.Id">Өңдеу</a></p>
+    <form asp-action="Delete" asp-route-id="@Model.Id" method="post"
+          onsubmit="return confirm('Студентті өшіру керек пе?');">
+        <button type="submit">Өшіру</button>
+    </form>
+}

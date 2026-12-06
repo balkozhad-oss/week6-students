@@ -1,0 +1,12 @@
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <span>@User.Identity.Name</span>
+        <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="/" method="post">
+            <button type="submit">Шығу</button>
+        </form>
+    }
+    else
+    {
+        <a asp-area="Identity" asp-page="/Account/Login">Кіру</a>
+        <a asp-area="Identity" asp-page="/Account/Register">Тіркелу</a>
+    }

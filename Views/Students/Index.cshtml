@@ -2,7 +2,10 @@
 @{ ViewData["Title"] = "Студенттер"; }
 
 <h1>Студенттер</h1>
-<p><a asp-action="Create">Студент қосу</a></p>
+@if (User.IsInRole("Admin"))
+{
+    <p><a asp-action="Create">Студент қосу</a></p>
+}
 
 <form asp-action="Index" method="get">
     <label for="searchString">Аты, тегі немесе мамандығы</label>

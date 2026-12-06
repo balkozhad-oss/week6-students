@@ -7,7 +7,11 @@
     <link rel="stylesheet" href="~/site.css">
 </head>
 <body>
-    <header><a asp-controller="Students" asp-action="Index">Студенттер тізімі</a></header>
+    <header>
+    <a asp-area="" asp-controller="Students" asp-action="Index">Студенттер тізімі</a>
+    <partial name="_LoginPartial" />
+</header>
     <main>@RenderBody()</main>
+    @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

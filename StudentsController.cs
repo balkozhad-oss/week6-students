@@ -1,9 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using SixLabors.ImageSharp;
+using Microsoft.AspNetCore.Authorization;
+using SkiaSharp;
 using Week6;
 
-public class StudentsController(SchoolDb db, IWebHostEnvironment environment) : Controller
+public class StudentsController(SchoolDb db, IWebHostEnvironment environment, ILogger<StudentsController> logger) : Controller
 {
     public async Task<IActionResult> Index(string? searchString, int pageNumber = 1)
     {
@@ -33,9 +34,10 @@ public class StudentsController(SchoolDb db, IWebHostEnvironment environment) : 
         return View(student);
     }
 
+    [Authorize(Roles = "Admin")]
     public IActionResult Create() => View(new Student());
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin")]
     public async Task<IActionResult> Create(
         [Bind("FirstName,LastName,Specialty")] Student student, IFormFile? profileImage)
     {
@@ -57,30 +59,39 @@ public class StudentsController(SchoolDb db, IWebHostEnvironment environment) : 
             try
             {
                 using var input = profileImage.OpenReadStream();
-                var info = await Image.IdentifyAsync(input);
-                string expectedFormat = extension == ".png" ? "PNG" : "JPEG";
-                if (info.Metadata.DecodedImageFormat?.Name != expectedFormat ||
-                    info.Width > 4096 || info.Height > 4096)
+                using var codec = SKCodec.Create(input);
+                var expectedFormat = extension == ".png" ? SKEncodedImageFormat.Png : SKEncodedImageFormat.Jpeg;
+                if (codec is null || codec.EncodedFormat != expectedFormat ||
+                    codec.Info.Width > 4096 || codec.Info.Height > 4096)
                 {
                     ModelState.AddModelError(nameof(profileImage), "Сурет форматы кеңейтіміне сәйкес болуы және өлшемі 4096 × 4096 пиксельден аспауы керек.");
                     return View(student);
                 }
 
-                using var imageStream = profileImage.OpenReadStream();
-                using var image = await Image.LoadAsync(imageStream);
-                string folder = Path.Combine(environment.ContentRootPath, "wwwroot", "uploads");
+                var imageInfo = new SKImageInfo(codec.Info.Width, codec.Info.Height);
+                using var bitmap = new SKBitmap(imageInfo);
+                if (codec.GetPixels(imageInfo, bitmap.GetPixels()) != SKCodecResult.Success)
+                {
+                    ModelState.AddModelError(nameof(profileImage), "Суретті оқу мүмкін болмады.");
+                    return View(student);
+                }
+
+                using var encoded = bitmap.Encode(expectedFormat, 90);
+                if (encoded is null)
+                    throw new IOException("Image encoding failed.");
+
+                string folder = Path.Combine(environment.WebRootPath, "uploads");
                 Directory.CreateDirectory(folder);
                 string fileName = Guid.NewGuid().ToString("N") + extension;
                 storedFile = Path.Combine(folder, fileName);
-                if (extension == ".png")
-                    await image.SaveAsPngAsync(storedFile);
-                else
-                    await image.SaveAsJpegAsync(storedFile);
+                await using (var output = System.IO.File.Open(storedFile, FileMode.CreateNew))
+                    encoded.SaveTo(output);
 
                 student.ProfileImagePath = "/uploads/" + fileName;
             }
-            catch (Exception error) when (error is UnknownImageFormatException or InvalidImageContentException or IOException or UnauthorizedAccessException)
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
+                logger.LogWarning(error, "Avatar could not be saved.");
                 DeleteAvatar(storedFile);
                 ModelState.AddModelError(nameof(profileImage), "Суретті оқу немесе сақтау мүмкін болмады.");
                 return View(student);
@@ -92,8 +103,9 @@ public class StudentsController(SchoolDb db, IWebHostEnvironment environment) : 
             db.Students.Add(student);
             await db.SaveChangesAsync();
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException error)
         {
+            logger.LogError(error, "Student could not be created.");
             DeleteAvatar(storedFile);
             student.ProfileImagePath = null;
             ModelState.AddModelError("", "Студентті сақтау мүмкін болмады. Қайта байқап көріңіз.");
@@ -103,9 +115,54 @@ public class StudentsController(SchoolDb db, IWebHostEnvironment environment) : 
         return RedirectToAction(nameof(Details), new { id = student.Id });
     }
 
-    private static void DeleteAvatar(string? path)
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Edit(int id)
     {
-        if (path is not null)
+        var student = await db.Students.FindAsync(id);
+        return student is null ? NotFound() : View(student);
+    }
+
+    [HttpPost, ActionName(nameof(Edit)), ValidateAntiForgeryToken, Authorize(Roles = "Admin")]
+    public async Task<IActionResult> EditConfirmed(int id)
+    {
+        var student = await db.Students.FindAsync(id);
+        if (student is null)
+            return NotFound();
+
+        if (!await TryUpdateModelAsync(student, "", s => s.FirstName, s => s.LastName, s => s.Specialty))
+            return View(student);
+
+        await db.SaveChangesAsync();
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var student = await db.Students.FindAsync(id);
+        if (student is null)
+            return NotFound();
+
+        db.Students.Remove(student);
+        await db.SaveChangesAsync();
+        if (student.ProfileImagePath is { } imagePath)
+            DeleteAvatar(Path.Combine(environment.WebRootPath, "uploads", Path.GetFileName(imagePath)));
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    private void DeleteAvatar(string? path)
+    {
+        if (path is null)
+            return;
+
+        try
+        {
             System.IO.File.Delete(path);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(error, "Could not clean up an avatar file.");
+        }
     }
 }

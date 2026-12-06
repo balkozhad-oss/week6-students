@@ -1,0 +1,11 @@
+@model Student
+@{ ViewData["Title"] = "Студентті өңдеу"; }
+<h1>Студентті өңдеу</h1>
+<form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+    <div asp-validation-summary="ModelOnly"></div>
+    <p><label asp-for="FirstName"></label><input asp-for="FirstName"><span asp-validation-for="FirstName"></span></p>
+    <p><label asp-for="LastName"></label><input asp-for="LastName"><span asp-validation-for="LastName"></span></p>
+    <p><label asp-for="Specialty"></label><input asp-for="Specialty"><span asp-validation-for="Specialty"></span></p>
+    <button type="submit">Сақтау</button>
+    <a asp-action="Details" asp-route-id="@Model.Id">Профильге қайту</a>
+</form>
